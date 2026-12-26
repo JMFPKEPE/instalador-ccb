@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Rodízio CCB" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Instalar — Rodízio Organistas CCB</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 24px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .logo-wrap {
+      width: 112px;
+      height: 112px;
+      margin: 0 auto 16px;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 2px solid #eab308;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    h1 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+    .sub { font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 16px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: block;
+      text-decoration: none;
+      margin-bottom: 10px;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-install { background: #10b981; color: #052e16; }
+    .btn-open { background: #1e293b; color: #f8fafc; border: 1px solid #475569; }
+    .status {
+      font-size: 12px;
+      color: #fde047;
+      background: rgba(234, 179, 8, 0.1);
+      border: 1px solid rgba(234, 179, 8, 0.3);
+      border-radius: 12px;
+      padding: 12px;
+      line-height: 1.45;
+      margin-top: 8px;
+      text-align: left;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo-wrap">
+      <img src="./icon-192.png" alt="CCB Rodízio Organistas" />
+    </div>
+    <h1>Rodízio Organistas CCB</h1>
+    <p class="sub">Congregação Cristã no Brasil</p>
+
+    <button id="btnInstalar" class="btn btn-install" type="button" onclick="instalarApp()">
+      Instalar na Tela Inicial / Área de Trabalho
+    </button>
+
+    <a id="btnAbrir" class="btn btn-open" href="https://script.google.com/macros/s/AKfycbzLPV4Jfe4_jguLXoF_pXAnG55_7he8AVgX_CI20NyoZncH36jp-fkLMvFOY4hlpXTolg/exec">
+      Abrir Sistema Agora
+    </a>
+
+    <div id="statusBox" class="status">
+      Preparando instalação automática para o seu dispositivo...
+    </div>
+  </div>
+
+  <script>
+    const SISTEMA_URL = "https://script.google.com/macros/s/AKfycbzLPV4Jfe4_jguLXoF_pXAnG55_7he8AVgX_CI20NyoZncH36jp-fkLMvFOY4hlpXTolg/exec";
+    let deferredPrompt = null;
+
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const isMobile = isIOS || isAndroid;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("statusBox").textContent =
+        "Toque em 'Instalar na Tela Inicial / Área de Trabalho' para fixar o aplicativo.";
+    });
+
+    function baixarAtalhoWindows() {
+      const conteudo = `[InternetShortcut]\r\nURL=${SISTEMA_URL}\r\nIconIndex=0\r\n`;
+      const blob = new Blob([conteudo], { type: "text/internet-shortcut" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Rodizio Organistas CCB.url";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+
+    async function instalarApp() {
+      const statusBox = document.getElementById("statusBox");
+
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        if (choice.outcome === "accepted") {
+          statusBox.textContent = "Aplicativo instalado! Você já pode abrir pela tela do seu aparelho.";
+          return;
+        }
+      }
+
+      if (!isMobile) {
+        baixarAtalhoWindows();
+        statusBox.textContent =
+          "Atalho 'Rodizio Organistas CCB.url' baixado! Mova-o para a Área de Trabalho se ele não foi direto para lá. Para fixar como app no Chrome/Edge: menu (⋮) → Instalar página como app.";
+        return;
+      }
+
+      if (isIOS) {
+        statusBox.textContent =
+          "No iPhone/iPad: toque no botão Compartilhar (quadrado com seta) e depois em 'Adicionar à Tela de Início'.";
+        return;
+      }
+
+      statusBox.textContent =
+        "No Android: toque nos 3 pontos (⋮) do navegador e escolha 'Adicionar à tela inicial' ou 'Instalar aplicativo'.";
+    }
+
+    // No PC, dispara o download do atalho uma única vez por sessão ao abrir o link
+    window.addEventListener("load", () => {
+      const statusBox = document.getElementById("statusBox");
+      if (!isMobile && !sessionStorage.getItem("ccb_shortcut_downloaded")) {
+        sessionStorage.setItem("ccb_shortcut_downloaded", "1");
+        baixarAtalhoWindows();
+        statusBox.textContent =
+          "Download do atalho para Área de Trabalho iniciado. Se preferir app no navegador, clique no botão verde acima.";
+      } else if (isIOS) {
+        statusBox.textContent =
+          "iPhone/iPad: use Compartilhar → 'Adicionar à Tela de Início' para fixar o ícone CCB.";
+      } else if (isAndroid) {
+        statusBox.textContent =
+          "Android: toque no botão verde acima (ou em ⋮ → 'Adicionar à tela inicial').";
+      }
+    });
+  </script>
+</body>
+</html>

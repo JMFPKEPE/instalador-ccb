@@ -1,12 +1,12 @@
 {
   "name": "Rodízio Organistas CCB",
   "short_name": "Rodízio CCB",
-  "description": "Acesso rápido ao sistema Rodízio Organistas CCB",
-  "start_url": "https://script.google.com/macros/s/AKfycbzLPV4Jfe4_jguLXoF_pXAnG55_7he8AVgX_CI20NyoZncH36jp-fkLMvFOY4hlpXTolg/exec",
+  "description": "Rodízio Organistas CCB",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#0f172a",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "./icon-192.png",

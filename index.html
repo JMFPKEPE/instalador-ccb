@@ -69,6 +69,7 @@
     .btn:active { transform: scale(0.98); }
     .btn-install { background: #0f172a; color: #ffffff; }
     .btn-open { background: #10b981; color: #052e16; }
+    .btn-warn { background: #f59e0b; color: #0f172a; }
     .btn-sec {
       background: #e2e8f0;
       color: #0f172a;
@@ -95,7 +96,6 @@
       color: #334155;
       letter-spacing: 0.3px;
     }
-    /* Modal de confirmação / instrução visual */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -121,15 +121,20 @@
     .modal ol { padding-left: 18px; margin: 10px 0 16px; }
     .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .modal-actions .btn { margin-bottom: 0; flex: 1; padding: 11px 12px; font-size: 13px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="logo-wrap">
-      <img src="./icon-192.png" alt="Logo CCB" />
+      <img id="logoImg" src="./icon-192.png" alt="Logo CCB" />
     </div>
     <h1>Congregação Cristã no Brasil</h1>
     <p class="sub">Fixar na área de trabalho ou tela inicial</p>
+
+    <button id="btnExterno" class="btn btn-warn hidden" type="button" onclick="abrirNoNavegadorExterno()">
+      Abrir no Chrome / Safari para Instalar
+    </button>
 
     <button id="btnInstalar" class="btn btn-install" type="button" onclick="instalarApp()">
       Instalar Aplicativo
@@ -150,14 +155,13 @@
     <footer>Rodízio Organistas CCB</footer>
   </div>
 
-  <!-- Modal para confirmar/verificar instalação -->
   <div id="modalInstall" class="modal-backdrop" onclick="fecharModal(event)">
     <div class="modal" onclick="event.stopPropagation()">
       <h2 id="modalTitulo">Como fixar na tela</h2>
       <p id="modalResumo"></p>
       <ol id="modalPassos"></ol>
       <div class="modal-actions">
-        <button class="btn btn-install" type="button" onclick="baixarAtalhoURL()">Baixar Atalho .URL</button>
+        <button id="btnModalUrl" class="btn btn-install" type="button" onclick="baixarAtalhoURL()">Baixar Atalho .URL</button>
         <button class="btn btn-sec" type="button" onclick="fecharModal()">Fechar</button>
       </div>
     </div>
@@ -166,32 +170,87 @@
   <script>
     const SISTEMA_URL = "https://script.google.com/macros/s/AKfycbzLPV4Jfe4_jguLXoF_pXAnG55_7he8AVgX_CI20NyoZncH36jp-fkLMvFOY4hlpXTolg/exec";
     let deferredPrompt = null;
+    let manifestoOk = false;
+    let iconesOk = false;
 
     const ua = navigator.userAgent || "";
     const isIOS = /iPhone|iPad|iPod/i.test(ua);
     const isAndroid = /Android/i.test(ua);
+    const isInAppBrowser = /(FBAN|FBAV|Instagram|WhatsApp|Line|wv)/i.test(ua);
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
     const statusBox = document.getElementById("statusBox");
+    const btnExterno = document.getElementById("btnExterno");
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    if (isInAppBrowser) {
+      btnExterno.classList.remove("hidden");
+    }
+
+    async function verificarRequisitosPWA() {
+      try {
+        const resManifest = await fetch("./manifest.webmanifest", { cache: "no-store" });
+        manifestoOk = resManifest.ok;
+      } catch (_) {
+        manifestoOk = false;
+      }
+
+      try {
+        const resIcon = await fetch("./icon-192.png", { cache: "no-store" });
+        iconesOk = resIcon.ok;
+      } catch (_) {
+        iconesOk = false;
+      }
+
+      if ("serviceWorker" in navigator) {
+        try {
+          await navigator.serviceWorker.register("./sw.js");
+        } catch (_) {}
+      }
+
+      atualizarStatusInicial();
     }
 
     function atualizarStatusInicial() {
       if (isStandalone) {
-        statusBox.innerHTML = "Este aplicativo já está instalado e aberto em modo janela.";
+        statusBox.innerHTML = "Este aplicativo já está instalado em modo janela.";
+        return;
+      }
+      if (isInAppBrowser) {
+        statusBox.innerHTML =
+          "Você abriu o link dentro de um aplicativo (ex.: WhatsApp). Toque em <strong>Abrir no Chrome / Safari para Instalar</strong> para habilitar a instalação.";
         return;
       }
       if (deferredPrompt) {
-        statusBox.innerHTML = "Pronto! Toque em <strong>Instalar Aplicativo</strong> para abrir a confirmação de instalação.";
-      } else if (isIOS) {
-        statusBox.innerHTML = "No iPhone/iPad: toque em <strong>Instalar Aplicativo</strong> para ver o passo a passo no Safari.";
-      } else if (isAndroid) {
-        statusBox.innerHTML = "No Android: toque em <strong>Instalar Aplicativo</strong> (ou no menu <strong>⋮</strong> → <strong>Adicionar à tela inicial</strong>).";
-      } else {
-        statusBox.innerHTML = "No PC: toque em <strong>Instalar Aplicativo</strong> para baixar o atalho da Área de Trabalho ou abrir o guia de app.";
+        statusBox.innerHTML = "Pronto! Toque em <strong>Instalar Aplicativo</strong> para abrir a confirmação nativa.";
+        return;
       }
+      if (!manifestoOk || !iconesOk) {
+        statusBox.innerHTML =
+          `Aviso: verifique se <code>manifest.webmanifest</code> (${manifestoOk ? "OK" : "falhou"}) e <code>icon-192.png</code> (${iconesOk ? "OK" : "falhou"}) estão na raiz do GitHub Pages.`;
+        return;
+      }
+      if (isIOS) {
+        statusBox.innerHTML =
+          "No iPhone/iPad o Safari só permite <strong>atalho na tela inicial</strong> (não instala APK/app de loja). Toque em <strong>Instalar Aplicativo</strong> para ver os passos.";
+        return;
+      }
+      if (isAndroid) {
+        statusBox.innerHTML =
+          "No Android, o navegador ainda não liberou o botão automático. Toque em <strong>Instalar Aplicativo</strong> para usar o menu do Chrome.";
+        return;
+      }
+      statusBox.innerHTML =
+        "No PC, o navegador não disparou o diálogo de app ainda. Toque em <strong>Instalar Aplicativo</strong> para baixar o atalho .URL ou ver o menu do Chrome/Edge.";
+    }
+
+    function abrirNoNavegadorExterno() {
+      const atual = window.location.href;
+      if (isAndroid) {
+        const semProtocolo = atual.replace(/^https?:\/\//i, "");
+        window.location.href = `intent://${semProtocolo}#Intent;scheme=https;package=com.android.chrome;end`;
+        return;
+      }
+      window.open(atual, "_blank", "noopener,noreferrer");
     }
 
     window.addEventListener("beforeinstallprompt", (e) => {
@@ -202,12 +261,12 @@
 
     window.addEventListener("appinstalled", () => {
       deferredPrompt = null;
-      statusBox.innerHTML = "<strong>Instalado com sucesso!</strong> Procure o ícone <strong>Rodízio CCB</strong> na sua tela/área de trabalho.";
+      statusBox.innerHTML = "<strong>Instalado!</strong> O ícone <strong>Rodízio CCB</strong> foi adicionado.";
     });
 
     function baixarAtalhoURL() {
       const conteudo = `[InternetShortcut]\r\nURL=${SISTEMA_URL}\r\nIconIndex=0\r\n`;
-      const blob = new Blob([conteudo], { type: "application/internet-shortcut" });
+      const blob = new Blob([conteudo], { type: "text/internet-shortcut" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "Rodizio Organistas CCB.url";
@@ -217,10 +276,11 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     }
 
-    function abrirModal(titulo, resumo, passos) {
+    function abrirModal(titulo, resumo, passos, mostrarUrl) {
       document.getElementById("modalTitulo").textContent = titulo;
       document.getElementById("modalResumo").textContent = resumo;
       document.getElementById("modalPassos").innerHTML = passos.map(p => `<li>${p}</li>`).join("");
+      document.getElementById("btnModalUrl").classList.toggle("hidden", !mostrarUrl);
       document.getElementById("modalInstall").classList.add("open");
     }
 
@@ -231,57 +291,58 @@
     }
 
     async function instalarApp() {
-      // 1. Tenta abrir o diálogo nativo do navegador (Chrome/Edge/Android)
+      if (isInAppBrowser) {
+        abrirNoNavegadorExterno();
+        return;
+      }
+
       if (deferredPrompt) {
         deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
         deferredPrompt = null;
-        if (choice.outcome === "accepted") {
-          statusBox.innerHTML = "<strong>Instalação confirmada!</strong> O ícone será adicionado ao sistema.";
-        } else {
-          statusBox.innerHTML = "Instalação cancelada. Você pode tentar novamente ou baixar o atalho .URL.";
-        }
+        statusBox.innerHTML = choice.outcome === "accepted"
+          ? "<strong>Instalação confirmada!</strong>"
+          : "Instalação cancelada pelo usuário.";
         return;
       }
 
-      // 2. Se o navegador não disparou o prompt nativo, dá ação visível + confirmação
       if (isIOS) {
         abrirModal(
-          "Instalar no iPhone / iPad",
-          "O Safari exige confirmação manual para criar o ícone na tela inicial:",
+          "Atalho na Tela de Início (iPhone/iPad)",
+          "O iOS não permite instalar sites como aplicativo nativo; ele cria um atalho na tela inicial:",
           [
-            "Toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima) na barra do Safari.",
-            "Role e toque em <strong>Adicionar à Tela de Início</strong>.",
+            "Abra este link no <strong>Safari</strong>.",
+            "Toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.",
             "Confirme em <strong>Adicionar</strong>."
-          ]
+          ],
+          false
         );
         return;
       }
 
       if (isAndroid) {
         abrirModal(
-          "Instalar no Android",
-          "Se o pop-up não apareceu automaticamente, use o menu do navegador:",
+          "Fixar no Android",
+          "Se o Chrome não mostrou a janela de app, use o menu do navegador:",
           [
-            "Toque nos 3 pontos (<strong>⋮</strong>) no canto superior direito.",
-            "Escolha <strong>Adicionar à tela inicial</strong> ou <strong>Instalar aplicativo</strong>.",
-            "Confirme para fixar o ícone CCB."
-          ]
+            "Toque em <strong>⋮</strong> no canto superior direito.",
+            "Escolha <strong>Adicionar à tela inicial</strong> ou <strong>Instalar aplicativo</strong>."
+          ],
+          false
         );
         return;
       }
 
-      // 3. No PC: baixa o atalho .URL imediatamente e mostra como fixar como app
       baixarAtalhoURL();
       abrirModal(
         "Atalho baixado para o PC",
-        "O arquivo 'Rodizio Organistas CCB.url' foi baixado (navegadores bloqueiam escrita direta na Área de Trabalho).",
+        "O arquivo 'Rodizio Organistas CCB.url' foi baixado (navegadores não escrevem direto na Área de Trabalho):",
         [
-          "Mova o arquivo baixado da pasta <strong>Downloads</strong> para a <strong>Área de Trabalho</strong>.",
-          "Opcional (modo app): no Chrome/Edge, abra o menu (<strong>⋮</strong> / <strong>•••</strong>) → <strong>Instalar página como app</strong>."
-        ]
+          "Mova o arquivo de <strong>Downloads</strong> para a <strong>Área de Trabalho</strong>.",
+          "Para modo app no Chrome/Edge: menu (<strong>⋮</strong> / <strong>•••</strong>) → <strong>Instalar página como app</strong>."
+        ],
+        true
       );
-      statusBox.innerHTML = "Atalho <strong>.URL</strong> baixado. Confira o aviso na tela para fixar na Área de Trabalho.";
     }
 
     function copiarLink() {
@@ -292,7 +353,7 @@
       });
     }
 
-    atualizarStatusInicial();
+    verificarRequisitosPWA();
   </script>
 </body>
 </html>
